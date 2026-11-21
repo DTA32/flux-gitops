@@ -1,0 +1,45 @@
+# BCF-46: daily SRP link-preview snapshots into R2 og-image/ (no database).
+# Own image (Playwright + Chromium); runs after the sitemap's 6 h cache refresh.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  namespace: prod
+  name: bandung-coffeeshop-scraper-og-image
+spec:
+  schedule: "30 3 * * *"
+  timeZone: "Asia/Jakarta"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      # ~900 pages (455 SRPs × 2 locales on 2026-11-22) at 2–4 s each
+      activeDeadlineSeconds: 7200
+      template:
+        metadata:
+          labels:
+            app: bandung-coffeeshop-scraper
+        spec:
+          nodeSelector:
+            node_type: spot
+          restartPolicy: Never
+          imagePullSecrets:
+            - name: ghcr-pull
+          containers:
+            - name: bandung-coffeeshop-scraper-og-image
+              image: ghcr.io/dta32/bandung-coffeeshop-scraper/og-image:latest # {"$imagepolicy": "flux-system:bandung-coffeeshop-scraper-og-image"}
+              imagePullPolicy: IfNotPresent
+              args: ["og-image"]
+              resources:
+                requests:
+                  memory: "384Mi"
+                  cpu: "200m"
+                limits:
+                  memory: "1Gi"
+                  cpu: "1000m"
+              envFrom:
+                - configMapRef:
+                    name: bandung-coffeeshop-scraper-config
+                - secretRef:
+                    name: bandung-coffeeshop-scraper-secret

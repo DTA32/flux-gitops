@@ -5,3 +5,4 @@ resources:
   - cronjob-instagram.yaml
   - cronjob-linktree.yaml
   - cronjob-prune.yaml
+  - cronjob-og-image.yaml
