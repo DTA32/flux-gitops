@@ -28,7 +28,7 @@ spec:
             - name: ghcr-pull
           containers:
             - name: bandung-coffeeshop-scraper-og-image
-              image: ghcr.io/dta32/bandung-coffeeshop-scraper/og-image:latest # {"$imagepolicy": "flux-system:bandung-coffeeshop-scraper-og-image"}
+              image: ghcr.io/dta32/bandung-coffeeshop-scraper/og-image:1796035989-d28be7c # {"$imagepolicy": "flux-system:bandung-coffeeshop-scraper-og-image"}
               imagePullPolicy: IfNotPresent
               args: ["og-image"]
               resources:
