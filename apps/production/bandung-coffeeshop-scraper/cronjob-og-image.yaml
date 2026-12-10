@@ -6,7 +6,7 @@ metadata:
   namespace: prod
   name: bandung-coffeeshop-scraper-og-image
 spec:
-  schedule: "30 3 * * *"
+  schedule: "0 3 * * *"
   timeZone: "Asia/Jakarta"
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 3
