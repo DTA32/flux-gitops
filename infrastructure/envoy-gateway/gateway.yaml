@@ -136,6 +136,19 @@ spec:
         namespaces:
           from: Same
 
+    - name: dta32-site-backend
+      protocol: HTTPS
+      port: 443
+      hostname: api.dta32.my.id
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: api-dta32-site-tls
+      allowedRoutes:
+        namespaces:
+          from: Same
+
     - name: kawan
       protocol: HTTPS
       port: 443

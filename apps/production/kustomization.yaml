@@ -15,6 +15,7 @@ resources:
   - job-agent-fe
   - kawan-ngonser-be
   - kawan-ngonser-fe
+  - dta32-site-backend
   - ofgs-api
   - postgres-backup-r2
   - sinan-gotth-finance

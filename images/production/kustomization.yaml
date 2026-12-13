@@ -13,6 +13,7 @@ resources:
   - job-scrapper-revamp.yaml
   - kawan-ngonser-be.yaml
   - kawan-ngonser-fe.yaml
+  - dta32-site-backend.yaml
   - ofgs-api.yaml
 #  - postgres-backup-r2.yaml
 #  - sinan-gotth-finance.yaml

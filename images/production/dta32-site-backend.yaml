@@ -1,0 +1,25 @@
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: dta32-site-backend
+  namespace: flux-system
+spec:
+  image: ghcr.io/dta32/dta32-site-backend
+  interval: 10m
+  secretRef:
+    name: flux-registry-creds
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: dta32-site-backend
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: dta32-site-backend
+  filterTags:
+    pattern: '^(?P<ts>[0-9]+)-[0-9a-f]{7}$'
+    extract: '$ts'
+  policy:
+    numerical:
+      order: asc

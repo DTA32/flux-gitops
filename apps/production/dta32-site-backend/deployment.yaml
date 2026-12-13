@@ -1,0 +1,105 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  namespace: prod
+  name: dta32-site-backend
+  labels:
+    app: dta32-site-backend
+spec:
+  # Exactly one pod: now-playing lives in memory, and the Last.fm forwarder and iTunes
+  # enricher must not run twice. Recreate never lets an old and a new pod overlap.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: dta32-site-backend
+  template:
+    metadata:
+      labels:
+        app: dta32-site-backend
+    spec:
+      nodeSelector:
+        node_type: high-availability
+      containers:
+        - name: dta32-site-backend
+          image: ghcr.io/dta32/dta32-site-backend:1797161407-c0e0a1d # {"$imagepolicy": "flux-system:dta32-site-backend"}
+          imagePullPolicy: IfNotPresent
+          args: ["serve"]
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 3
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          # Liveness only checks the process: /healthz also pings Postgres, and a DB blip
+          # should take the pod out of the Service (readiness), not restart it.
+          livenessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 30
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests:
+              memory: "32Mi"
+              cpu: "20m"
+            limits:
+              memory: "256Mi"
+              cpu: "500m"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: APP_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: dta32-site-backend-config
+                  key: APP_PORT
+            - name: TZ
+              valueFrom:
+                configMapKeyRef:
+                  name: dta32-site-backend-config
+                  key: TZ
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: dta32-site-backend-secret
+                  key: DATABASE_URL
+            - name: WRITE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: dta32-site-backend-secret
+                  key: WRITE_TOKEN
+            - name: LIBRARY_SYNC_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: dta32-site-backend-secret
+                  key: LIBRARY_SYNC_TOKEN
+                  optional: true
+            - name: LASTFM_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: dta32-site-backend-secret
+                  key: LASTFM_API_KEY
+                  optional: true
+            - name: LASTFM_API_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: dta32-site-backend-secret
+                  key: LASTFM_API_SECRET
+                  optional: true
+            - name: LASTFM_SESSION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: dta32-site-backend-secret
+                  key: LASTFM_SESSION_KEY
+                  optional: true

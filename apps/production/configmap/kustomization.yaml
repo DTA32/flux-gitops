@@ -44,3 +44,6 @@ configMapGenerator:
   - name: job-scrapper-revamp-config
     namespace: prod
     envs: [job-scrapper-revamp.env]
+  - name: dta32-site-backend-config
+    namespace: prod
+    envs: [dta32-site-backend.env]
