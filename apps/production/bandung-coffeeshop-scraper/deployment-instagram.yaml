@@ -1,0 +1,43 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  namespace: prod
+  name: bandung-coffeeshop-scraper-instagram
+  labels:
+    app: bandung-coffeeshop-scraper-instagram
+spec:
+  # One pod, ever: two workers would share one Instagram session.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: bandung-coffeeshop-scraper-instagram
+  template:
+    metadata:
+      labels:
+        app: bandung-coffeeshop-scraper-instagram
+    spec:
+      # residential IP: the session must be used from the network it was captured on
+      nodeSelector:
+        node_type: spot
+      terminationGracePeriodSeconds: 60
+      imagePullSecrets:
+        - name: ghcr-pull
+      containers:
+        - name: bandung-coffeeshop-scraper-instagram
+          image: ghcr.io/dta32/bandung-coffeeshop-scraper/prod:1797184960-d7ede53 # {"$imagepolicy": "flux-system:bandung-coffeeshop-scraper"}
+          imagePullPolicy: IfNotPresent
+          args: ["worker", "--source=instagram"]
+          resources:
+            requests:
+              memory: "32Mi"
+              cpu: "20m"
+            limits:
+              memory: "256Mi"
+              cpu: "500m"
+          envFrom:
+            - configMapRef:
+                name: bandung-coffeeshop-scraper-config
+            - secretRef:
+                name: bandung-coffeeshop-scraper-secret
