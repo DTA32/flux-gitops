@@ -48,7 +48,7 @@ expects:
 ## redis
 
 A cache, not a store: a single-replica StatefulSet running `redis:7.4-alpine` with
-`--maxmemory 64mb --maxmemory-policy allkeys-lru`. It persists with AOF only (`--appendonly yes --appendfsync everysec`,
+`--maxmemory 256mb` in prod and `64mb` in dev, `--maxmemory-policy allkeys-lru`. It persists with AOF only (`--appendonly yes --appendfsync everysec`,
 RDB snapshots off via `--save ""`) to a `volumeClaimTemplates` claim `data-redis-0` on `local-path`, so the cache
 survives pod restarts and at most about a second of writes is lost on a crash. Losing the volume only means a cold
 cache, so there is no backup and no password — it is reachable only in-cluster through the ClusterIP`redis-service:6379`
