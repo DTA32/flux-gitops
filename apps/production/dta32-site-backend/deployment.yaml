@@ -103,3 +103,9 @@ spec:
                   name: dta32-site-backend-secret
                   key: LASTFM_SESSION_KEY
                   optional: true
+            - name: MESSAGE_ORIGINS
+              valueFrom:
+                secretKeyRef:
+                  name: dta32-site-backend-secret
+                  key: MESSAGE_ORIGINS
+                  optional: true
