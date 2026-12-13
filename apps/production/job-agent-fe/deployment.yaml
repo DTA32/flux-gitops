@@ -19,7 +19,7 @@ spec:
         - name: ghcr-pull
       containers:
         - name: job-agent-fe
-          image: ghcr.io/pt-sinan-akbar/job-agent-fe/prod:1797102742-4d78aea # {"$imagepolicy": "flux-system:job-agent-fe"}
+          image: ghcr.io/pt-sinan-akbar/job-agent-fe/prod:1797138557-090b648 # {"$imagepolicy": "flux-system:job-agent-fe"}
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 80
