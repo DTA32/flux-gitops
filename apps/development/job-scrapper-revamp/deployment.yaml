@@ -29,7 +29,7 @@ spec:
         - name: ghcr-pull
       containers:
         - name: job-scrapper-revamp
-          image: ghcr.io/pt-sinan-akbar/job-scraper/dev:1797137542-7c9ad94 # {"$imagepolicy": "flux-system:job-scrapper-revamp-dev"}
+          image: ghcr.io/pt-sinan-akbar/job-scraper/dev:1797138304-85becaa # {"$imagepolicy": "flux-system:job-scrapper-revamp-dev"}
           imagePullPolicy: IfNotPresent
           ports:
             - name: mcp
