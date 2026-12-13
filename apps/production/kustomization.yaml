@@ -12,6 +12,7 @@ resources:
   - job-scraper
   - job-scrapper-revamp
   - job-agent-be
+  - job-agent-celery
   - job-agent-fe
   - kawan-ngonser-be
   - kawan-ngonser-fe
