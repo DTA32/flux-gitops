@@ -20,6 +20,8 @@ spec:
       labels:
         app: bandung-coffeeshop-admin
     spec:
+      nodeSelector:
+        node_type: high-availability
       containers:
         - name: bandung-coffeeshop-admin
           image: ghcr.io/dta32/bandung-coffeeshop-admin/prod:1797184905-ca006c9 # {"$imagepolicy": "flux-system:bandung-coffeeshop-admin"}
