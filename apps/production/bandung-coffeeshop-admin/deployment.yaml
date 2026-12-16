@@ -24,7 +24,7 @@ spec:
         node_type: high-availability
       containers:
         - name: bandung-coffeeshop-admin
-          image: ghcr.io/dta32/bandung-coffeeshop-admin/prod:1797184905-ca006c9 # {"$imagepolicy": "flux-system:bandung-coffeeshop-admin"}
+          image: ghcr.io/dta32/bandung-coffeeshop-admin/prod:1797411693-3b94194 # {"$imagepolicy": "flux-system:bandung-coffeeshop-admin"}
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080
