@@ -1,0 +1,165 @@
+# Prometheus, Alertmanager, the operator, kube-state-metrics and node-exporter.
+# Its bundled Grafana is off: grafana.yaml runs Grafana and picks up the dashboards this
+# chart ships (forceDeployDashboards) through its sidecar.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: kube-prometheus-stack
+  namespace: monitoring
+spec:
+  interval: 1h
+  timeout: 10m
+  chart:
+    spec:
+      chart: kube-prometheus-stack
+      version: 96.3.0
+      sourceRef:
+        kind: HelmRepository
+        name: prometheus-community
+  install:
+    crds: CreateReplace
+  upgrade:
+    crds: CreateReplace
+  values:
+    # k3s runs etcd/sqlite, the scheduler, controller-manager and kube-proxy inside the k3s
+    # binary and does not expose them as separate targets: drop their monitors and rules.
+    kubeEtcd:
+      enabled: false
+    kubeControllerManager:
+      enabled: false
+    kubeScheduler:
+      enabled: false
+    kubeProxy:
+      enabled: false
+    defaultRules:
+      create: true
+      rules:
+        etcd: false
+        kubeControllerManager: false
+        kubeSchedulerAlerting: false
+        kubeSchedulerRecording: false
+        kubeProxy: false
+        windows: false
+    windowsMonitoring:
+      enabled: false
+
+    grafana:
+      enabled: false
+      forceDeployDashboards: true
+
+    alertmanager:
+      # Receivers (Discord) come in a follow-up; until then the chart's default `null`
+      # receiver swallows everything.
+      alertmanagerSpec:
+        nodeSelector:
+          node_type: spot
+        retention: 120h
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            memory: 64Mi
+
+    prometheusOperator:
+      nodeSelector:
+        node_type: spot
+      resources:
+        requests:
+          cpu: 20m
+          memory: 48Mi
+        limits:
+          memory: 96Mi
+      admissionWebhooks:
+        patch:
+          nodeSelector:
+            node_type: spot
+
+    kube-state-metrics:
+      nodeSelector:
+        node_type: spot
+      resources:
+        requests:
+          cpu: 10m
+          memory: 48Mi
+        limits:
+          memory: 96Mi
+
+    prometheus-node-exporter:
+      resources:
+        requests:
+          cpu: 10m
+          memory: 24Mi
+        limits:
+          memory: 48Mi
+
+    prometheus:
+      prometheusSpec:
+        nodeSelector:
+          node_type: spot
+        scrapeInterval: 30s
+        evaluationInterval: 30s
+        retention: 30d
+        retentionSize: 10GB
+        walCompression: true
+        # Pick up every ServiceMonitor / PodMonitor / PrometheusRule / Probe in the cluster,
+        # not only the ones carrying this release's label.
+        serviceMonitorSelectorNilUsesHelmValues: false
+        podMonitorSelectorNilUsesHelmValues: false
+        ruleSelectorNilUsesHelmValues: false
+        probeSelectorNilUsesHelmValues: false
+        resources:
+          requests:
+            cpu: 100m
+            memory: 384Mi
+          limits:
+            memory: 768Mi
+        storageSpec:
+          volumeClaimTemplate:
+            spec:
+              storageClassName: local-path
+              accessModes: ["ReadWriteOnce"]
+              resources:
+                requests:
+                  storage: 12Gi
+
+      # Kept in the chart (not as separate PodMonitor files) so they are created after the
+      # CRDs in the same release.
+      additionalPodMonitors:
+        - name: flux-system
+          namespaceSelector:
+            matchNames: [flux-system]
+          selector:
+            matchLabels:
+              app.kubernetes.io/part-of: flux
+          podMetricsEndpoints:
+            - port: http-prom
+        - name: envoy-proxy
+          namespaceSelector:
+            matchNames: [envoy-gateway-system]
+          selector:
+            matchLabels:
+              app.kubernetes.io/component: proxy
+              app.kubernetes.io/managed-by: envoy-gateway
+          podMetricsEndpoints:
+            - port: metrics
+              path: /stats/prometheus
+        - name: envoy-gateway
+          namespaceSelector:
+            matchNames: [envoy-gateway-system]
+          selector:
+            matchLabels:
+              control-plane: envoy-gateway
+          podMetricsEndpoints:
+            - port: metrics
+        # prom-client endpoint; blocked publicly by the 403 HTTPRouteFilter, open in-cluster.
+        # The container port has no name, hence portNumber.
+        - name: bandung-coffeeshop-fe
+          namespaceSelector:
+            matchNames: [prod, dev]
+          selector:
+            matchLabels:
+              app: bandung-coffeeshop-fe
+          podMetricsEndpoints:
+            - portNumber: 3000
+              path: /metrics

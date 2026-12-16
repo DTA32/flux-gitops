@@ -1,0 +1,41 @@
+# Tempo 3 in monolithic mode, local storage on the home node. Receives OTLP from Alloy
+# (apps send to Alloy, not here). Nothing is instrumented yet: bdgcafe-fe's OTel bootstrap
+# is dormant, so this stays empty until that is switched on.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: tempo
+  namespace: monitoring
+spec:
+  interval: 1h
+  timeout: 10m
+  chart:
+    spec:
+      chart: tempo
+      version: 3.2.2
+      sourceRef:
+        kind: HelmRepository
+        name: grafana-community
+  values:
+    tempo:
+      retention: 336h
+      reportingEnabled: false
+      receivers:
+        otlp:
+          protocols:
+            grpc:
+              endpoint: "0.0.0.0:4317"
+            http:
+              endpoint: "0.0.0.0:4318"
+      resources:
+        requests:
+          cpu: 30m
+          memory: 128Mi
+        limits:
+          memory: 320Mi
+    persistence:
+      enabled: true
+      storageClassName: local-path
+      size: 10Gi
+    nodeSelector:
+      node_type: spot
