@@ -15,10 +15,15 @@ spec:
       labels:
         app: bandung-coffeeshop-fe
     spec:
+      terminationGracePeriodSeconds: 30
       containers:
         - name: bandung-coffeeshop-fe
           image: ghcr.io/dta32/bandung-coffeeshop-fe/dev:1796036134-6b3aad2 # {"$imagepolicy": "flux-system:bandung-coffeeshop-fe-dev"}
           imagePullPolicy: IfNotPresent
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
           ports:
             - containerPort: 3000
           readinessProbe:
