@@ -26,6 +26,8 @@ spec:
       existingSecret: grafana-admin
       userKey: admin-user
       passwordKey: admin-password
+    # GF_AUTH_GITHUB_CLIENT_ID / GF_AUTH_GITHUB_CLIENT_SECRET for the GitHub OAuth app.
+    envFromSecret: grafana-github-oauth
     persistence:
       enabled: true
       storageClassName: local-path
@@ -53,6 +55,23 @@ spec:
         check_for_plugin_updates: false
       users:
         allow_sign_up: false
+      server:
+        domain: grafana.dta32.my.id
+        root_url: https://grafana.dta32.my.id
+      security:
+        cookie_secure: true
+      # Only members of the pt-sinan-akbar GitHub org can sign in (read:org lets Grafana see
+      # the membership). DTA32 becomes Grafana server admin, every other member a Viewer.
+      # A Viewer can still query every datasource through the API, Loki logs included.
+      # The admin password login stays as a fallback.
+      auth.github:
+        enabled: true
+        allow_sign_up: true
+        scopes: user:email,read:org
+        allowed_organizations: pt-sinan-akbar
+        role_attribute_path: "login == 'DTA32' && 'GrafanaAdmin' || 'Viewer'"
+        role_attribute_strict: true
+        allow_assign_grafana_admin: true
 
     sidecar:
       resources:

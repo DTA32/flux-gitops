@@ -253,3 +253,16 @@ spec:
       allowedRoutes:
         namespaces:
           from: Same
+
+    - name: grafana
+      protocol: HTTPS
+      port: 443
+      hostname: grafana.dta32.my.id
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: grafana-tls
+      allowedRoutes:
+        namespaces:
+          from: Same

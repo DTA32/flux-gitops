@@ -66,6 +66,11 @@ spec:
         kubeSchedulerRecording: false
         kubeProxy: false
         windows: false
+      disabled:
+        # Always firing on a 2-node cluster: they ask whether requests still fit with the
+        # largest node gone, and here they never can.
+        KubeCPUOvercommit: true
+        KubeMemoryOvercommit: true
     windowsMonitoring:
       enabled: false
 
@@ -73,10 +78,67 @@ spec:
       enabled: false
       forceDeployDashboards: true
 
+    # Rules of our own, on top of the chart's defaults.
+    additionalPrometheusRulesMap:
+      dta32-kube:
+        groups:
+          - name: dta32-kube.disk
+            rules:
+              # The chart's NodeFilesystem* alerts only fire near 0% free; this one warns early.
+              - alert: NodeRootDiskUsageHigh
+                expr: |
+                  100 * (1 - node_filesystem_avail_bytes{mountpoint="/", fstype!~"tmpfs|overlay"}
+                           / node_filesystem_size_bytes{mountpoint="/", fstype!~"tmpfs|overlay"})
+                    * on (instance) group_left (nodename) node_uname_info
+                  > 85
+                for: 15m
+                labels:
+                  severity: warning
+                annotations:
+                  summary: "Root disk on {{ $labels.nodename }} is {{ $value | humanize }}% full"
+                  description: "/ on {{ $labels.nodename }} has been above 85% for 15 minutes, where kubelet starts garbage-collecting images; it evicts pods below 10% free."
+
     alertmanager:
-      # Receivers (Discord) come in a follow-up; until then the chart's default `null`
-      # receiver swallows everything.
+      # The Discord receiver reads its URL from the `alertmanager-receivers` Secret (created
+      # by hand, key discord-webhook-url), mounted at /etc/alertmanager/secrets/.
+      # Every alert except Watchdog and info-level ones goes there. The stack's own liveness
+      # is watched from outside by UptimeFlare probing Grafana's /api/health.
+      config:
+        global:
+          resolve_timeout: 5m
+        inhibit_rules:
+          - source_matchers: ['severity = critical']
+            target_matchers: ['severity =~ warning|info']
+            equal: [namespace, alertname]
+          - source_matchers: ['severity = warning']
+            target_matchers: ['severity = info']
+            equal: [namespace, alertname]
+          - source_matchers: ['alertname = InfoInhibitor']
+            target_matchers: ['severity = info']
+            equal: [namespace]
+          - target_matchers: ['alertname = InfoInhibitor']
+        route:
+          receiver: discord
+          group_by: [alertname, namespace]
+          group_wait: 30s
+          group_interval: 5m
+          repeat_interval: 12h
+          routes:
+            - receiver: "null"
+              matchers: ['alertname =~ "Watchdog|InfoInhibitor"']
+            - receiver: "null"
+              matchers: ['severity = "info"']
+        receivers:
+          - name: "null"
+          - name: discord
+            discord_configs:
+              - webhook_url_file: /etc/alertmanager/secrets/alertmanager-receivers/discord-webhook-url
+                send_resolved: true
+        templates:
+          - /etc/alertmanager/config/*.tmpl
       alertmanagerSpec:
+        secrets:
+          - alertmanager-receivers
         nodeSelector:
           node_type: spot
         retention: 120h

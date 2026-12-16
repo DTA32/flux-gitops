@@ -8,3 +8,4 @@ resources:
   - tempo.yaml
   - alloy.yaml
   - grafana.yaml
+  - envoy-httproute.yaml
