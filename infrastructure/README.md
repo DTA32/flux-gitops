@@ -56,7 +56,7 @@ so a slow chart install never holds up `data-*` and `apps-*`. Everything is a Fl
 
 | File | What | Where |
 |---|---|---|
-| `kube-prometheus-stack.yaml` | Prometheus (30d / 10GB), Alertmanager, operator, kube-state-metrics, node-exporter, default dashboards and rules; PodMonitors for Flux, Envoy and bandung-coffeeshop-fe | `node_type=spot`; node-exporter on every node |
+| `kube-prometheus-stack.yaml` | Prometheus (30d / 10GB), Alertmanager, operator, kube-state-metrics, node-exporter, default dashboards and rules; PodMonitors for Flux and Envoy; k3s duplicate metrics dropped | `node_type=spot`; node-exporter on every node |
 | `loki.yaml` | Loki, monolithic, filesystem storage, 30d retention | `node_type=spot` |
 | `tempo.yaml` | Tempo 3, monolithic, local storage, 14d retention | `node_type=spot` |
 | `alloy.yaml` | Alloy DaemonSet: pod logs → Loki, OTLP (4317/4318) → Tempo | every node |

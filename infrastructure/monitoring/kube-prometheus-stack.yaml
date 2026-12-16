@@ -31,6 +31,32 @@ spec:
       enabled: false
     kubeProxy:
       enabled: false
+
+    # k3s serves the embedded apiserver/etcd/scheduler/controller metrics from the same process,
+    # so the kubelet's /metrics carries all of them too (~58k series). Keep those only on the
+    # apiserver job, and there drop the histograms no default rule or dashboard reads.
+    # metricRelabelings replace the chart defaults, so its two default drops are repeated here.
+    kubelet:
+      serviceMonitor:
+        metricRelabelings:
+          - action: drop
+            sourceLabels: [__name__, le]
+            regex: (csi_operations|storage_operation_duration)_seconds_bucket;(0.25|2.5|15|25|120|600)(\.0)?
+          - action: drop
+            sourceLabels: [__name__]
+            regex: (apiserver|etcd|scheduler|workqueue|rest_client|kine|lasso|storage|apiextensions|aggregator|authentication|authorization|watch|field_validation|kube_apiserver|node_authorizer|pod_security|serviceaccount|cardinality_enforcement)_.*
+    kubeApiServer:
+      serviceMonitor:
+        metricRelabelings:
+          - action: drop
+            regex: (etcd_request|apiserver_request_slo|apiserver_request_sli|apiserver_request)_duration_seconds_bucket;(0\.15|0\.2|0\.3|0\.35|0\.4|0\.45|0\.6|0\.7|0\.8|0\.9|1\.25|1\.5|1\.75|2|3|3\.5|4|4\.5|6|7|8|9|15|20|40|45|50)(\.0)?
+            sourceLabels: [__name__, le]
+          - action: drop
+            regex: apiserver_watch_events_dispatch_duration_seconds_bucket;(0\.0005|0\.005|0\.025|0\.05|0\.25|0\.5|2\.5)
+            sourceLabels: [__name__, le]
+          - action: drop
+            sourceLabels: [__name__]
+            regex: (etcd_request_duration_seconds|apiserver_request_body_size_bytes|apiserver_watch_list_duration_seconds|apiserver_response_sizes|apiserver_watch_cache_read_wait_seconds|apiserver_watch_events_sizes)_bucket|(scheduler|workqueue|kine|lasso|kubelet|kubeproxy|prober|volume_manager)_.*
     defaultRules:
       create: true
       rules:
@@ -152,14 +178,3 @@ spec:
               control-plane: envoy-gateway
           podMetricsEndpoints:
             - port: metrics
-        # prom-client endpoint; blocked publicly by the 403 HTTPRouteFilter, open in-cluster.
-        # The container port has no name, hence portNumber.
-        - name: bandung-coffeeshop-fe
-          namespaceSelector:
-            matchNames: [prod, dev]
-          selector:
-            matchLabels:
-              app: bandung-coffeeshop-fe
-          podMetricsEndpoints:
-            - portNumber: 3000
-              path: /metrics
