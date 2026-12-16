@@ -8,7 +8,10 @@ metadata:
   namespace: monitoring
 spec:
   interval: 1h
-  timeout: 10m
+  timeout: 15m
+  install:
+    remediation:
+      retries: 3
   chart:
     spec:
       chart: grafana
@@ -30,9 +33,17 @@ spec:
     resources:
       requests:
         cpu: 20m
-        memory: 128Mi
+        memory: 192Mi
       limits:
-        memory: 256Mi
+        memory: 384Mi
+    # First start runs hundreds of sqlite migrations, which take minutes on the spot node's
+    # disk; without this the liveness probe kills Grafana partway through.
+    startupProbe:
+      httpGet:
+        path: /healthz
+        port: grafana
+      periodSeconds: 10
+      failureThreshold: 60
     testFramework:
       enabled: false
     grafana.ini:
@@ -47,9 +58,9 @@ spec:
       resources:
         requests:
           cpu: 5m
-          memory: 48Mi
-        limits:
           memory: 96Mi
+        limits:
+          memory: 192Mi
       dashboards:
         enabled: true
         label: grafana_dashboard
