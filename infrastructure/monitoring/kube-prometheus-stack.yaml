@@ -178,3 +178,15 @@ spec:
               control-plane: envoy-gateway
           podMetricsEndpoints:
             - port: metrics
+        # prom-client endpoint; blocked publicly by the 403 HTTPRouteFilter, open in-cluster.
+        # The container port has no name, hence portNumber. The route label is bounded to
+        # route templates since bandung-coffeeshop-fe b9aeabf; before that it was the raw path.
+        - name: bandung-coffeeshop-fe
+          namespaceSelector:
+            matchNames: [prod, dev]
+          selector:
+            matchLabels:
+              app: bandung-coffeeshop-fe
+          podMetricsEndpoints:
+            - portNumber: 3000
+              path: /metrics
