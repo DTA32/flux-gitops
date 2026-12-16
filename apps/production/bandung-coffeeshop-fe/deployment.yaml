@@ -80,3 +80,18 @@ spec:
                 configMapKeyRef:
                   name: bandung-coffeeshop-fe-config
                   key: API_INTERNAL_URL
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              valueFrom:
+                configMapKeyRef:
+                  name: bandung-coffeeshop-fe-config
+                  key: OTEL_EXPORTER_OTLP_ENDPOINT
+            - name: OTEL_SERVICE_NAME
+              valueFrom:
+                configMapKeyRef:
+                  name: bandung-coffeeshop-fe-config
+                  key: OTEL_SERVICE_NAME
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              valueFrom:
+                configMapKeyRef:
+                  name: bandung-coffeeshop-fe-config
+                  key: OTEL_RESOURCE_ATTRIBUTES
