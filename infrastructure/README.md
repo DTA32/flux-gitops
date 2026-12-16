@@ -56,11 +56,12 @@ so a slow chart install never holds up `data-*` and `apps-*`. Everything is a Fl
 
 | File | What | Where |
 |---|---|---|
-| `kube-prometheus-stack.yaml` | Prometheus (30d / 10GB), Alertmanager, operator, kube-state-metrics, node-exporter, default dashboards and rules; PodMonitors for Flux, Envoy and bandung-coffeeshop-fe; k3s duplicate metrics dropped | `node_type=spot`; node-exporter on every node |
+| `kube-prometheus-stack.yaml` | Prometheus (30d / 10GB), Alertmanager, operator, kube-state-metrics, node-exporter, default dashboards and rules; PodMonitors for Flux, Envoy and bandung-coffeeshop-fe; k3s duplicate metrics dropped; Alertmanager → Discord; a root-disk >85% rule | `node_type=spot`; node-exporter on every node |
 | `loki.yaml` | Loki, monolithic, filesystem storage, 30d retention | `node_type=spot` |
 | `tempo.yaml` | Tempo 3, monolithic, local storage, 14d retention | `node_type=spot` |
 | `alloy.yaml` | Alloy DaemonSet: pod logs → Loki, OTLP (4317/4318) → Tempo | every node |
-| `grafana.yaml` | Grafana with provisioned, cross-linked datasources | `node_type=spot` |
+| `grafana.yaml` | Grafana with provisioned, cross-linked datasources and GitHub login | `node_type=spot` |
+| `envoy-httproute.yaml` | `grafana.dta32.my.id` (listener `grafana` in `envoy-gateway/gateway.yaml`) and the ReferenceGrant it needs | |
 
 - **Placement:** everything that keeps state, plus the Prometheus operator and
   kube-state-metrics, is pinned to `node_type=spot`, so monitoring never takes disk on the
@@ -68,16 +69,33 @@ so a slow chart install never holds up `data-*` and `apps-*`. Everything is a Fl
 - **Disk:** `local-path` does not enforce PVC sizes. The caps are Prometheus `retentionSize`
   and the Loki/Tempo retention periods; budget ~40 GB on the spot node.
 - **Memory:** limits on the spot node add up to ~2.3 GiB (actual use is lower).
-- **Before enabling:** the `monitoring` namespace and the `grafana-admin` secret, and nothing
-  already listening on host port 9100 on any node (node-exporter uses the host network):
+- **Before enabling:** the `monitoring` namespace and its three secrets, and nothing already
+  listening on host port 9100 on any node (node-exporter uses the host network):
 
       kubectl create namespace monitoring
       kubectl create secret generic grafana-admin -n monitoring \
         --from-literal=admin-user=admin --from-literal=admin-password='<password>'
+      kubectl create secret generic grafana-github-oauth -n monitoring \
+        --from-literal=GF_AUTH_GITHUB_CLIENT_ID='<client id>' \
+        --from-literal=GF_AUTH_GITHUB_CLIENT_SECRET='<client secret>'
+      kubectl create secret generic alertmanager-receivers -n monitoring \
+        --from-literal=discord-webhook-url='https://discord.com/api/webhooks/<id>/<token>'
+
+  The GitHub OAuth app's callback is `https://<grafana host>/login/github`. Only members of the
+  GitHub org in `grafana.yaml` (`allowed_organizations`) can sign in: the login named in
+  `role_attribute_path` as server admin, everyone else as Viewer. If the org restricts
+  third-party OAuth apps, an org owner has to approve this app first.
 
   Then set `suspend: false` in `clusters/dta32-kube/monitoring.yaml` and commit.
 - **Sending traces:** point an app's OTLP exporter at
   `http://alloy.monitoring.svc.cluster.local:4318` (HTTP) or `:4317` (gRPC).
-- **Access** (until it gets a hostname): `kubectl -n monitoring port-forward svc/grafana 3000:80`.
+- **Access:** `https://grafana.dta32.my.id` with GitHub; the `grafana-admin` password still
+  works as a fallback, and `kubectl -n monitoring port-forward svc/grafana 3000:80` without DNS.
+- **Alerts:** the chart's default rules plus `NodeRootDiskUsageHigh` go to the Discord webhook;
+  info-level alerts and `InfoInhibitor` are dropped. `KubeCPUOvercommit` and
+  `KubeMemoryOvercommit` are disabled (always firing on two nodes). Flux failures keep coming
+  from Flux's own Discord alerts (`clusters/dta32-kube/notifications.yaml`). Alerting runs on
+  the spot node, so it can't report that node going down: an external uptime probe of
+  `https://<grafana host>/api/health` covers that.
 - **Verify:** `flux get helmreleases -n monitoring` (all Ready) and, in Grafana, Explore →
   Prometheus `up`, Loki `{namespace="prod"}`.
