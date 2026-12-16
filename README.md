@@ -17,12 +17,14 @@ Desired state for the dta32-kube k3s cluster, reconciled by [Flux](https://fluxc
 |-----------------------------------------|---------------------------------------------------------------------|---------------------------------------|
 | `clusters/dta32-kube/`                  | Flux's entrypoint: Kustomizations, image automation, Discord alerts | `flux-system`                         |
 | `infrastructure/`                       | application namespaces, Gateway API resources, woodpecker route    | `infrastructure`                      |
+| `infrastructure/monitoring/`            | Prometheus, Alertmanager, Loki, Tempo, Alloy, Grafana (HelmReleases) | `monitoring`                          |
 | `data/production/`, `data/development/` | postgres, one per environment                                       | `data-production`, `data-development` |
 | `apps/production/`, `apps/development/` | workloads and their generated ConfigMaps                            | `apps-production`, `apps-development` |
 | `images/`                               | `ImageRepository` + `ImagePolicy` for each automated image          | `images`                              |
 
     infrastructure ─┬─> data-production  ─> apps-production
-                    └─> data-development ─> apps-development
+                    ├─> data-development ─> apps-development
+                    └─> monitoring
     images            (independent; only reads registries)
 
 Each directory's `README.md` has the detail.
@@ -133,6 +135,9 @@ objects each — edit the right one), then:
 5. **`apps-production`** (`apps.yaml`).
 6. **Image automation** (`image-automation.yaml`), once production is healthy.
 7. **Development**, when you need it — [step 8](#8-development-environment).
+8. **Monitoring**, optional (`monitoring.yaml`). Needs a node labelled `node_type=spot` with
+   ~2.5 GiB of free memory and ~40 GB of free disk, and the `grafana-admin` secret. Details in
+   [infrastructure/README.md](infrastructure/README.md#monitoring).
 
 ## 6. Restore databases
 
@@ -230,6 +235,7 @@ Key names come from what the manifests reference. Namespaces other than `flux-sy
 | `envoy`       | `split-bill-be-basic-auth`           | `.htpasswd`                                                                                                                                                                                                                                                                                                                                                 |
 | `envoy`       | `bdgcafe-dev-basic-auth`             | `.htpasswd` (dev only)                                                                                                                                                                                                                                                                                                                                      |
 | `envoy`       | `bdgcafe-mission-control-basic-auth` | `.htpasswd` (mission-control.bdgcafe.com)                                                                                                                                                                                                                                                                                                                   |
+| `monitoring`  | `grafana-admin`                      | `admin-user` `admin-password`                                                                                                                                                                                                                                                                                                                               |
 | `woodpecker`  | `woodpecker-secrets`                 | `WOODPECKER_GITHUB_CLIENT` `WOODPECKER_GITHUB_SECRET` `WOODPECKER_DATABASE_DATASOURCE`                                                                                                                                                                                                                                                                      |
 | `prod`        | `postgres-postgis-secret`            | `POSTGRES_PASSWORD` `PGDATA`                                                                                                                                                                                                                                                                                                                                |
 | `prod`        | `postgres-backup-r2-secret`          | `R2_ACCOUNT_ID` `R2_ACCESS_KEY_ID` `R2_SECRET_ACCESS_KEY` `R2_BUCKET`                                                                                                                                                                                                                                                                                       |
@@ -279,6 +285,9 @@ the channel:
 ## Known limitations
 
 - **Add-ons are outside Flux.** Envoy Gateway, cert-manager and Woodpecker are Helm CLI releases.
+  The monitoring stack is the exception: Flux HelmReleases in `infrastructure/monitoring/`.
+- **Monitoring lives on the spot node.** If that node is down, so is alerting about it; an
+  external uptime probe has to cover that case.
 - **Secrets are manual.** SOPS or sealed-secrets would let them live in this repo safely.
 - **Prod postgres is tied to one node** through its hostPath volume. Losing that node means
   restoring from R2.

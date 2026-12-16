@@ -1,0 +1,21 @@
+# The monitoring stack (infrastructure/monitoring): Prometheus, Alertmanager, Loki, Tempo,
+# Alloy and Grafana as Flux HelmReleases. Its own Kustomization, not part of
+# `infrastructure`, so a slow or failing chart never holds up data-* and apps-*.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: monitoring
+  namespace: flux-system
+spec:
+  suspend: true
+  interval: 30m
+  retryInterval: 2m
+  timeout: 15m
+  dependsOn:
+    - name: infrastructure
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  path: ./infrastructure/monitoring
+  prune: true
+  wait: true
