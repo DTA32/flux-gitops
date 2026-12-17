@@ -16,6 +16,7 @@ woodpecker route. Reconciled by the `infrastructure` Kustomization, which everyt
 | `woodpecker/namespace.yaml` | `woodpecker`, with Pod Security `privileged` for dind build pods |
 | `woodpecker/envoy-httproute.yaml` | `ci.dta32.my.id` and the ReferenceGrant it needs |
 | `monitoring/` | the monitoring stack — its own `monitoring` Kustomization, see [Monitoring](#monitoring) |
+| `keda/` | KEDA — its own `keda` Kustomization, see [Autoscaling (KEDA)](#autoscaling-keda) |
 
 ## Requires
 
@@ -99,3 +100,32 @@ so a slow chart install never holds up `data-*` and `apps-*`. Everything is a Fl
   `https://<grafana host>/api/health` covers that.
 - **Verify:** `flux get helmreleases -n monitoring` (all Ready) and, in Grafana, Explore →
   Prometheus `up`, Loki `{namespace="prod"}`.
+
+## Autoscaling (KEDA)
+
+`keda/` is reconciled by its own Flux Kustomization, `clusters/dta32-kube/keda.yaml`
+(`dependsOn: infrastructure`). `apps-production` `dependsOn: keda`, because the `ScaledObject`
+CRD has to exist before prod is applied. The chart (pinned) installs the CRDs, the operator, the
+external-metrics apiserver and the admission webhook, all on `node_type=high-availability`.
+
+Scaled in prod (dev is fixed at its manifest's replicas):
+
+| Deployment | Replicas | CPU (85% of limit) | Memory (85% of limit) | Envoy P90 latency |
+|---|---|---|---|---|
+| `bandung-coffeeshop-fe` | 2–5 | 850m | 870Mi | 1.5s |
+| `bandung-coffeeshop-be` | 2–5 | 425m | 435Mi | 1s |
+
+- **Rules:** any trigger above its target scales out (CPU and memory are averaged across pods).
+  Scale-up is immediate; scale-down waits for 5 minutes of lower demand.
+- **CPU/memory targets are absolute** (`metricType: AverageValue`). A percentage would be read
+  against the request, not the limit. Change the limit, change the target.
+- **Latency** is Envoy's `envoy_cluster_upstream_rq_time` for the app's HTTPRoute, so it covers
+  traffic through the Gateway only (not FE → BE SSR calls on the internal Service). It only
+  counts above 1 req/s; below that the query is empty and reads as 0.
+- **Prometheus down** (it lives on the spot node): after 3 failed polls the latency trigger
+  falls back to keeping the current replica count, never fewer than 2. CPU and memory keep
+  working, as they come from metrics-server.
+- **Replicas belong to the ScaledObject.** Its deployments have no `replicas:` field; putting
+  one back makes Flux and the autoscaler fight. Inspect with `kubectl get scaledobject,hpa -n prod`.
+- **Alert:** the chart's `KubeHpaMaxedOut` posts to Discord when a deployment has been at its
+  maximum for 15 minutes.

@@ -36,6 +36,8 @@ The cost: a syntax error in one app fails its whole environment. Run
 6. To auto-update it: `images/production/<app>.yaml`, listed in that directory's
    `kustomization.yaml`, and a `# {"$imagepolicy": "flux-system:<app>"}` marker on the image line.
 7. Its Secret, created by hand — never committed.
+8. To autoscale it: a `scaledobject.yaml` in its `kustomization.yaml` and no `replicas:` in the
+   deployment — see [infrastructure/README.md](../infrastructure/README.md#autoscaling-keda).
 
 ## Why every manifest names its namespace
 

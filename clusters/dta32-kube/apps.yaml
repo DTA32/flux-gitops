@@ -12,6 +12,7 @@ spec:
   timeout: 10m
   dependsOn:
     - name: data-production
+    - name: keda
   sourceRef:
     kind: GitRepository
     name: flux-system

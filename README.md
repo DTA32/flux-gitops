@@ -18,12 +18,14 @@ Desired state for the dta32-kube k3s cluster, reconciled by [Flux](https://fluxc
 | `clusters/dta32-kube/`                  | Flux's entrypoint: Kustomizations, image automation, Discord alerts | `flux-system`                         |
 | `infrastructure/`                       | application namespaces, Gateway API resources, woodpecker route    | `infrastructure`                      |
 | `infrastructure/monitoring/`            | Prometheus, Alertmanager, Loki, Tempo, Alloy, Grafana (HelmReleases) | `monitoring`                          |
+| `infrastructure/keda/`                  | KEDA, the autoscaler behind prod's `ScaledObject`s (HelmRelease)    | `keda`                                |
 | `data/production/`, `data/development/` | postgres, one per environment                                       | `data-production`, `data-development` |
 | `apps/production/`, `apps/development/` | workloads and their generated ConfigMaps                            | `apps-production`, `apps-development` |
 | `images/`                               | `ImageRepository` + `ImagePolicy` for each automated image          | `images`                              |
 
-    infrastructure ─┬─> data-production  ─> apps-production
-                    ├─> data-development ─> apps-development
+    infrastructure ─┬─> data-production  ─┬─> apps-production
+                    ├─> keda ─────────────┘
+                    ├─> data-development ──> apps-development
                     └─> monitoring
     images            (independent; only reads registries)
 
@@ -132,10 +134,12 @@ objects each — edit the right one), then:
    and the Gateway. Then create every secret for `envoy` and `prod`.
 3. **`data-production`** (`data.yaml`). Then [restore the databases](#6-restore-databases).
 4. **Woodpecker**, if you want CI on this cluster — [step 7](#7-woodpecker).
-5. **`apps-production`** (`apps.yaml`).
-6. **Image automation** (`image-automation.yaml`), once production is healthy.
-7. **Development**, when you need it — [step 8](#8-development-environment).
-8. **Monitoring**, optional (`monitoring.yaml`). Needs a node labelled `node_type=spot` with
+5. **`keda`** (`keda.yaml`). `apps-production` waits for it: prod `ScaledObject`s need its CRDs.
+   Details in [infrastructure/README.md](infrastructure/README.md#autoscaling-keda).
+6. **`apps-production`** (`apps.yaml`).
+7. **Image automation** (`image-automation.yaml`), once production is healthy.
+8. **Development**, when you need it — [step 8](#8-development-environment).
+9. **Monitoring**, optional (`monitoring.yaml`). Needs a node labelled `node_type=spot` with
    ~2.5 GiB of free memory and ~40 GB of free disk, and the three `monitoring` secrets. Details in
    [infrastructure/README.md](infrastructure/README.md#monitoring).
 
@@ -287,7 +291,8 @@ the channel:
 ## Known limitations
 
 - **Add-ons are outside Flux.** Envoy Gateway, cert-manager and Woodpecker are Helm CLI releases.
-  The monitoring stack is the exception: Flux HelmReleases in `infrastructure/monitoring/`.
+  The monitoring stack and KEDA are the exception: Flux HelmReleases in `infrastructure/monitoring/`
+  and `infrastructure/keda/`.
 - **Monitoring lives on the spot node.** If that node is down, so is alerting about it; an
   external uptime probe has to cover that case.
 - **Secrets are manual.** SOPS or sealed-secrets would let them live in this repo safely.
