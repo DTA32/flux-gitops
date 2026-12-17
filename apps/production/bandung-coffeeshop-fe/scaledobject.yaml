@@ -1,0 +1,37 @@
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  namespace: prod
+  name: bandung-coffeeshop-fe
+spec:
+  scaleTargetRef:
+    name: bandung-coffeeshop-fe
+  minReplicaCount: 2
+  maxReplicaCount: 5
+  fallback:
+    failureThreshold: 3
+    replicas: 2
+    behavior: currentReplicasIfHigher
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleDown:
+          stabilizationWindowSeconds: 300
+  triggers:
+    - type: cpu
+      metricType: AverageValue
+      metadata:
+        value: "850m"
+    - type: memory
+      metricType: AverageValue
+      metadata:
+        value: "870Mi"
+    - type: prometheus
+      metricType: Value
+      metadata:
+        serverAddress: http://kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090
+        query: |
+          histogram_quantile(0.9, sum by (le) (rate(envoy_cluster_upstream_rq_time_bucket{envoy_cluster_name=~"httproute/envoy/bandung-coffeeshop-fe/rule/.*"}[5m])))
+          and on () sum(rate(envoy_cluster_upstream_rq_total{envoy_cluster_name=~"httproute/envoy/bandung-coffeeshop-fe/rule/.*"}[5m])) > 1
+        threshold: "1500"
+        ignoreNullValues: "true"

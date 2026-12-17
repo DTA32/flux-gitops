@@ -6,7 +6,6 @@ metadata:
   labels:
     app: bandung-coffeeshop-be
 spec:
-  replicas: 2
   strategy:
     type: RollingUpdate
     rollingUpdate:
