@@ -1,0 +1,124 @@
+# Gate for dev.bdgcafe.com and api.splitbill.dta32.my.id/swagger: anyone in one of the groups in
+# the Secret's OAUTH2_PROXY_ALLOWED_GROUPS (comma-separated), i.e. the GitHub org
+# `pt-sinan-akbar` and `_google_:<email>` per Gmail. See dex-config.yaml for the group names.
+#
+# Envoy asks this proxy about every request (SecurityPolicy extAuth) with the original host and
+# path: 200 lets it through, anything else (the redirect to login, 401, 403) goes to the browser.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: oauth2-proxy-shared
+  labels:
+    app: oauth2-proxy-shared
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: oauth2-proxy-shared
+  template:
+    metadata:
+      labels:
+        app: oauth2-proxy-shared
+    spec:
+      nodeSelector:
+        node_type: high-availability
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: oauth2-proxy
+          image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6
+          args:
+            - --http-address=0.0.0.0:4180
+            - --upstream=static://200
+            - --provider=oidc
+            - --client-id=oauth2-proxy-shared
+            - --code-challenge-method=S256
+            - --scope=openid email profile groups
+            # The browser logs in at the public URL; the proxy talks to Dex over its Service, so it
+            # needs neither DNS nor the certificate to start.
+            - --oidc-issuer-url=https://auth.dta32.my.id
+            - --skip-oidc-discovery=true
+            - --login-url=https://auth.dta32.my.id/auth
+            - --redeem-url=http://dex:5556/token
+            - --oidc-jwks-url=http://dex:5556/keys
+            # Any email, because the groups decide.
+            - --email-domain=*
+            - --skip-provider-button=true
+            # The default, `force`, makes Dex show a consent page on every login.
+            - --approval-prompt=auto
+            # API calls get a 401 instead of a redirect they cannot follow.
+            - --api-route=^/api/
+            # Envoy drops cookies set on allowed requests, so sessions expire and are not refreshed.
+            - --cookie-expire=24h
+            - --cookie-name=__Host-oauth2_shared
+            - --cookie-samesite=lax
+            - --cookie-csrf-per-request=true
+            - --cookie-csrf-expire=10m
+            - --session-cookie-minimal=true
+            # Under /oauth2 so that an app's own /ping stays gated.
+            - --ping-path=/oauth2/ping
+            - --ready-path=/oauth2/ready
+          env:
+            - name: OAUTH2_PROXY_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: oauth2-proxy-shared
+                  key: OAUTH2_PROXY_CLIENT_SECRET
+            - name: OAUTH2_PROXY_COOKIE_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: oauth2-proxy-shared
+                  key: OAUTH2_PROXY_COOKIE_SECRET
+            - name: OAUTH2_PROXY_ALLOWED_GROUPS
+              valueFrom:
+                secretKeyRef:
+                  name: oauth2-proxy-shared
+                  key: OAUTH2_PROXY_ALLOWED_GROUPS
+          ports:
+            - name: http
+              containerPort: 4180
+          readinessProbe:
+            httpGet:
+              path: /oauth2/ready
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /oauth2/ping
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: oauth2-proxy-shared
+spec:
+  selector:
+    app: oauth2-proxy-shared
+  ports:
+    - name: http
+      port: 4180
+      targetPort: http

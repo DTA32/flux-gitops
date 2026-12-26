@@ -1,0 +1,81 @@
+# Dex's public host, then /oauth2 (login start, callback, sign-out) on every gated host. The
+# /oauth2 routes must never get a SecurityPolicy: gating the callback makes login loop.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: dex
+spec:
+  parentRefs:
+    - name: main-gateway
+      namespace: envoy
+      sectionName: auth
+  hostnames:
+    - auth.dta32.my.id
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: dex
+          port: 5556
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: mission-control-oauth2
+spec:
+  parentRefs:
+    - name: main-gateway
+      namespace: envoy
+      sectionName: mission-control-bdgcafe-com
+  hostnames:
+    - mission-control.bdgcafe.com
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /oauth2
+      backendRefs:
+        - name: oauth2-proxy-admin
+          port: 4180
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: bdgcafe-dev-oauth2
+spec:
+  parentRefs:
+    - name: main-gateway
+      namespace: envoy
+      sectionName: dev-bdgcafe-com
+  hostnames:
+    - dev.bdgcafe.com
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /oauth2
+      backendRefs:
+        - name: oauth2-proxy-shared
+          port: 4180
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: splitbill-api-oauth2
+spec:
+  parentRefs:
+    - name: main-gateway
+      namespace: envoy
+      sectionName: splitbill-api
+  hostnames:
+    - api.splitbill.dta32.my.id
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /oauth2
+      backendRefs:
+        - name: oauth2-proxy-shared
+          port: 4180

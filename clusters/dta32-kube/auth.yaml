@@ -1,0 +1,21 @@
+# Login for the hosts that have none of their own (infrastructure/auth): Dex and two
+# oauth2-proxy instances. Its own Kustomization, not part of `infrastructure`, so a missing
+# auth secret never holds up data-* and apps-*.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: auth
+  namespace: flux-system
+spec:
+  suspend: false
+  interval: 30m
+  retryInterval: 2m
+  timeout: 5m
+  dependsOn:
+    - name: infrastructure
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  path: ./infrastructure/auth
+  prune: true
+  wait: true

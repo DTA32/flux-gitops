@@ -19,6 +19,7 @@ Desired state for the dta32-kube k3s cluster, reconciled by [Flux](https://fluxc
 | `infrastructure/`                       | application namespaces, Gateway API resources, woodpecker route    | `infrastructure`                      |
 | `infrastructure/monitoring/`            | Prometheus, Alertmanager, Loki, Tempo, Alloy, Grafana (HelmReleases) | `monitoring`                          |
 | `infrastructure/keda/`                  | KEDA, the autoscaler behind prod's `ScaledObject`s (HelmRelease)    | `keda`                                |
+| `infrastructure/auth/`                  | GitHub / Google login for hosts without their own: Dex, oauth2-proxy | `auth`                                |
 | `data/production/`, `data/development/` | postgres, one per environment                                       | `data-production`, `data-development` |
 | `apps/production/`, `apps/development/` | workloads and their generated ConfigMaps                            | `apps-production`, `apps-development` |
 | `images/`                               | `ImageRepository` + `ImagePolicy` for each automated image          | `images`                              |
@@ -26,6 +27,7 @@ Desired state for the dta32-kube k3s cluster, reconciled by [Flux](https://fluxc
     infrastructure ─┬─> data-production  ─┬─> apps-production
                     ├─> keda ─────────────┘
                     ├─> data-development ──> apps-development
+                    ├─> auth
                     └─> monitoring
     images            (independent; only reads registries)
 
@@ -73,7 +75,7 @@ issue a certificate until the name resolves here. The authoritative list is the 
 
     bdgcafe.com  dev.bdgcafe.com  image.bdgcafe.com  mission-control.bdgcafe.com
     api.splitbill.dta32.my.id  api.dfgs.dta32.my.id  api.tiketin.dta32.my.id
-    vern.dta32.my.id  kawan-ngonser.dta32.my.id  ci.dta32.my.id
+    vern.dta32.my.id  kawan-ngonser.dta32.my.id  ci.dta32.my.id  auth.dta32.my.id
     api.skrispi.mraditya.my.id  sinanaas.my.id  gotth-finance.sinanaas.my.id
 
 ## 4. Bootstrap Flux
@@ -136,10 +138,13 @@ objects each — edit the right one), then:
 4. **Woodpecker**, if you want CI on this cluster — [step 7](#7-woodpecker).
 5. **`keda`** (`keda.yaml`). `apps-production` waits for it: prod `ScaledObject`s need its CRDs.
    Details in [infrastructure/README.md](infrastructure/README.md#autoscaling-keda).
-6. **`apps-production`** (`apps.yaml`).
-7. **Image automation** (`image-automation.yaml`), once production is healthy.
-8. **Development**, when you need it — [step 8](#8-development-environment).
-9. **Monitoring**, optional (`monitoring.yaml`). Needs a node labelled `node_type=spot` with
+6. **`auth`** (`auth.yaml`). GitHub / Google login; without it the hosts it gates return errors.
+   Needs two OAuth apps and three `envoy` secrets, see
+   [infrastructure/README.md](infrastructure/README.md#login-dex-and-oauth2-proxy).
+7. **`apps-production`** (`apps.yaml`).
+8. **Image automation** (`image-automation.yaml`), once production is healthy.
+9. **Development**, when you need it — [step 8](#8-development-environment).
+10. **Monitoring**, optional (`monitoring.yaml`). Needs a node labelled `node_type=spot` with
    ~2.5 GiB of free memory and ~40 GB of free disk, and the three `monitoring` secrets. Details in
    [infrastructure/README.md](infrastructure/README.md#monitoring).
 
@@ -239,6 +244,9 @@ Key names come from what the manifests reference. Namespaces other than `flux-sy
 | `envoy`       | `split-bill-be-basic-auth`           | `.htpasswd`                                                                                                                                                                                                                                                                                                                                                 |
 | `envoy`       | `bdgcafe-dev-basic-auth`             | `.htpasswd` (dev only)                                                                                                                                                                                                                                                                                                                                      |
 | `envoy`       | `bdgcafe-mission-control-basic-auth` | `.htpasswd` (mission-control.bdgcafe.com)                                                                                                                                                                                                                                                                                                                   |
+| `envoy`       | `dex`                                | `GITHUB_CLIENT_ID` `GITHUB_CLIENT_SECRET` `GOOGLE_CLIENT_ID` `GOOGLE_CLIENT_SECRET` `OAUTH2_PROXY_ADMIN_CLIENT_SECRET` `OAUTH2_PROXY_SHARED_CLIENT_SECRET` |
+| `envoy`       | `oauth2-proxy-admin`                 | `OAUTH2_PROXY_CLIENT_SECRET` `OAUTH2_PROXY_COOKIE_SECRET` `emails` — [who gets in](infrastructure/README.md#login-dex-and-oauth2-proxy) |
+| `envoy`       | `oauth2-proxy-shared`                | `OAUTH2_PROXY_CLIENT_SECRET` `OAUTH2_PROXY_COOKIE_SECRET` `OAUTH2_PROXY_ALLOWED_GROUPS` — same section |
 | `monitoring`  | `grafana-admin`                      | `admin-user` `admin-password`                                                                                                                                                                                                                                                                                                                               |
 | `monitoring`  | `grafana-github-oauth`               | `GF_AUTH_GITHUB_CLIENT_ID` `GF_AUTH_GITHUB_CLIENT_SECRET`                                                                                                                                                                                                                                                                                                   |
 | `monitoring`  | `alertmanager-receivers`             | `discord-webhook-url`                                                                                                                                                                                                                                                                                                                                       |

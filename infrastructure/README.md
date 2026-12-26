@@ -17,6 +17,7 @@ woodpecker route. Reconciled by the `infrastructure` Kustomization, which everyt
 | `woodpecker/envoy-httproute.yaml` | `ci.dta32.my.id` and the ReferenceGrant it needs |
 | `monitoring/` | the monitoring stack — its own `monitoring` Kustomization, see [Monitoring](#monitoring) |
 | `keda/` | KEDA — its own `keda` Kustomization, see [Autoscaling (KEDA)](#autoscaling-keda) |
+| `auth/` | Dex and oauth2-proxy — its own `auth` Kustomization, see [Login](#login-dex-and-oauth2-proxy) |
 
 ## Requires
 
@@ -30,7 +31,7 @@ woodpecker route. Reconciled by the `infrastructure` Kustomization, which everyt
 ## How a request gets in
 
     client ─> :443 listener for its hostname      (TLS terminated here, cert from cert-manager)
-           ─> HTTPRoute in envoy                    (path match, optional rewrite / basic auth)
+           ─> HTTPRoute in envoy                    (path match, optional rewrite / login check)
            ─> Service in prod or dev                (allowed by that namespace's ReferenceGrant)
 
 `:80` only redirects to HTTPS and answers ACME challenges.
@@ -129,3 +130,86 @@ Scaled in prod (dev is fixed at its manifest's replicas):
   one back makes Flux and the autoscaler fight. Inspect with `kubectl get scaledobject,hpa -n prod`.
 - **Alert:** the chart's `KubeHpaMaxedOut` posts to Discord when a deployment has been at its
   maximum for 15 minutes.
+
+## Login (Dex and oauth2-proxy)
+
+`auth/` puts a GitHub or Google login in front of hosts that have none of their own. It is
+reconciled by its own Flux Kustomization, `clusters/dta32-kube/auth.yaml`
+(`dependsOn: infrastructure`), and everything runs in `envoy` on `node_type=high-availability`.
+
+    browser ─> Envoy ─ SecurityPolicy extAuth ─> that host's oauth2-proxy
+                 │                                ├ 200: Envoy forwards the request to the app
+                 │                                └ 302: Dex (auth.dta32.my.id) ─> GitHub or Google
+                 └─ /oauth2/* goes straight to oauth2-proxy (callback, sign-out), never gated
+
+One oauth2-proxy has one allowlist, so there is one per audience:
+
+| Instance | Hosts | Who gets in | Where the list is |
+|---|---|---|---|
+| `oauth2-proxy-admin` | `mission-control.bdgcafe.com` | listed emails only | `emails` in the `oauth2-proxy-admin` Secret, one per line |
+| `oauth2-proxy-shared` | `dev.bdgcafe.com`, `api.splitbill.dta32.my.id/swagger` | members of the `pt-sinan-akbar` GitHub org, or listed Gmails | `OAUTH2_PROXY_ALLOWED_GROUPS` in the `oauth2-proxy-shared` Secret |
+
+- **Emails** are the Google address, or a GitHub account's primary verified email.
+- **Groups:** Dex reports a GitHub user's orgs (`<org>`) and teams (`<org>:<team>`), and turns a
+  Google address into `_google_:<email>`. Use the lowercase address; the match is exact.
+- **Sessions** last 24 hours. Removing an email or a group takes effect once the proxy has the
+  new list, but someone who leaves the GitHub org keeps access until their session expires.
+- **Sign out:** `https://<host>/oauth2/sign_out`.
+
+### Before enabling
+
+1. DNS for `auth.dta32.my.id`.
+2. A GitHub OAuth app and a Google OAuth client (type: web application), both with the callback
+   `https://auth.dta32.my.id/callback`. If the GitHub org restricts third-party apps, an owner has
+   to approve this one, or its members are refused. Publish the Google app, or list every Gmail
+   as a test user.
+3. The three Secrets. Client secrets are shared between Dex and each proxy, so create them together:
+
+       ADMIN=$(openssl rand -hex 32) SHARED=$(openssl rand -hex 32)
+
+       kubectl create secret generic dex -n envoy \
+         --from-literal=GITHUB_CLIENT_ID='<id>' --from-literal=GITHUB_CLIENT_SECRET='<secret>' \
+         --from-literal=GOOGLE_CLIENT_ID='<id>' --from-literal=GOOGLE_CLIENT_SECRET='<secret>' \
+         --from-literal=OAUTH2_PROXY_ADMIN_CLIENT_SECRET="$ADMIN" \
+         --from-literal=OAUTH2_PROXY_SHARED_CLIENT_SECRET="$SHARED"
+
+       printf '%s\n' '<github primary email>' '<gmail>' > /tmp/emails
+       kubectl create secret generic oauth2-proxy-admin -n envoy \
+         --from-literal=OAUTH2_PROXY_CLIENT_SECRET="$ADMIN" \
+         --from-literal=OAUTH2_PROXY_COOKIE_SECRET="$(openssl rand -hex 16)" \
+         --from-file=emails=/tmp/emails
+       rm /tmp/emails
+
+       kubectl create secret generic oauth2-proxy-shared -n envoy \
+         --from-literal=OAUTH2_PROXY_CLIENT_SECRET="$SHARED" \
+         --from-literal=OAUTH2_PROXY_COOKIE_SECRET="$(openssl rand -hex 16)" \
+         --from-literal=OAUTH2_PROXY_ALLOWED_GROUPS='pt-sinan-akbar,_google_:<gmail>'
+
+### Changing who gets in
+
+`kubectl edit secret` shows base64; patching with `stringData` takes plain text and replaces the
+whole list:
+
+    kubectl patch secret oauth2-proxy-shared -n envoy \
+      -p '{"stringData":{"OAUTH2_PROXY_ALLOWED_GROUPS":"pt-sinan-akbar,_google_:<gmail>"}}'
+    kubectl rollout restart deploy/oauth2-proxy-shared -n envoy
+
+    kubectl patch secret oauth2-proxy-admin -n envoy -p '{"stringData":{"emails":"<one>\n<two>\n"}}'
+    kubectl rollout restart deploy/oauth2-proxy-admin -n envoy
+
+### Gating another host
+
+1. Its callback, `https://<host>/oauth2/callback`, under the right client in `auth/dex-config.yaml`.
+2. An `/oauth2` HTTPRoute for the host in `auth/envoy-httproute.yaml`.
+3. A `SecurityPolicy` on the app's HTTPRoute, copied from
+   `apps/development/bandung-coffeeshop-fe/envoy-oauth.yaml`. Leave `path` unset: oauth2-proxy
+   needs the original path to redirect back to it.
+
+### Notes
+
+- **Fails closed.** If a proxy is down, its hosts return an error, not the app. If only Dex is
+  down, existing sessions keep working and new logins fail.
+- **API calls** (`/api/…`, or `Accept: application/json`) get a 401 instead of a redirect.
+- **`/robots.txt` stays public:** oauth2-proxy answers 200 for it without a login.
+- **Cloudflare can cache static files of a gated host** and serve them without asking Envoy. Add
+  a cache rule that bypasses cache for each proxied gated hostname.

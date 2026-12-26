@@ -1,0 +1,65 @@
+# Dex expands $VARS from the `dex` Secret. No personal emails here: this repo is public.
+issuer: https://auth.dta32.my.id
+
+# Only logins in progress and signing keys live here. A restart interrupts the former;
+# oauth2-proxy sessions are its own cookies and survive.
+storage:
+  type: memory
+
+web:
+  http: 0.0.0.0:5556
+telemetry:
+  http: 0.0.0.0:5558
+
+expiry:
+  authRequests: 10m
+  idTokens: 10m
+
+oauth2:
+  skipApprovalScreen: true
+
+connectors:
+  # Groups: every org the user is in (`pt-sinan-akbar`) and every team (`pt-sinan-akbar:<team>`).
+  # Dex itself lets any GitHub or Google account through; the oauth2-proxy allowlists decide.
+  - type: github
+    id: github
+    name: GitHub
+    config:
+      clientID: $GITHUB_CLIENT_ID
+      clientSecret: $GITHUB_CLIENT_SECRET
+      redirectURI: https://auth.dta32.my.id/callback
+      loadAllGroups: true
+  # The generic oidc connector rather than `google`, because it can turn the email into a
+  # group: `_google_:<email>`. That is what lets one group allowlist mean "org member OR one
+  # of these Gmails". GitHub org names cannot contain an underscore, so nobody can fake the
+  # prefix with an org and team of their own.
+  - type: oidc
+    id: google
+    name: Google
+    config:
+      issuer: https://accounts.google.com
+      clientID: $GOOGLE_CLIENT_ID
+      clientSecret: $GOOGLE_CLIENT_SECRET
+      redirectURI: https://auth.dta32.my.id/callback
+      scopes:
+        - profile
+        - email
+      claimModifications:
+        newGroupFromClaims:
+          - prefix: _google_
+            delimiter: ":"
+            claims:
+              - email
+
+staticClients:
+  - id: oauth2-proxy-admin
+    name: Mission control
+    secretEnv: OAUTH2_PROXY_ADMIN_CLIENT_SECRET
+    redirectURIs:
+      - https://mission-control.bdgcafe.com/oauth2/callback
+  - id: oauth2-proxy-shared
+    name: Internal tools
+    secretEnv: OAUTH2_PROXY_SHARED_CLIENT_SECRET
+    redirectURIs:
+      - https://dev.bdgcafe.com/oauth2/callback
+      - https://api.splitbill.dta32.my.id/oauth2/callback
