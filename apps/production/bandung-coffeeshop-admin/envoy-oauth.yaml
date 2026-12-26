@@ -1,0 +1,21 @@
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: bdgcafe-mission-control-oauth
+  namespace: envoy
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: bandung-coffeeshop-admin
+  extAuth:
+    failOpen: false
+    timeout: 5s
+    # Envoy does not send cookies to an HTTP auth service unless told to.
+    headersToExtAuth:
+      - cookie
+      - accept
+    http:
+      backendRefs:
+        - name: oauth2-proxy-admin
+          port: 4180

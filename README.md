@@ -48,7 +48,7 @@ Each directory's `README.md` has the detail.
 
       sudo mkdir -p /mnt/data/postgres-postgis /mnt/data/gotth-finance-backups
 
-- **Locally:** `kubectl`, `helm`, `flux` ≥ 2.9, `gh`, `jq`, `htpasswd`, and a GitHub PAT with
+- **Locally:** `kubectl`, `helm`, `flux` ≥ 2.9, `gh`, `jq`, and a GitHub PAT with
   `repo` scope.
 
 ## 2. Cluster add-ons
@@ -241,7 +241,6 @@ Key names come from what the manifests reference. Namespaces other than `flux-sy
 |---------------|--------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `flux-system` | `flux-registry-creds`                | `.dockerconfigjson` — from `images/registry-creds.example.yaml`                                                                                                                                                                                                                                                                                             |
 | `flux-system` | `discord-webhook`                    | `address` (optional)                                                                                                                                                                                                                                                                                                                                        |
-| `envoy`       | `bdgcafe-mission-control-basic-auth` | `.htpasswd` (mission-control.bdgcafe.com)                                                                                                                                                                                                                                                                                                                   |
 | `envoy`       | `dex`                                | `GITHUB_CLIENT_ID` `GITHUB_CLIENT_SECRET` `GOOGLE_CLIENT_ID` `GOOGLE_CLIENT_SECRET` `OAUTH2_PROXY_ADMIN_CLIENT_SECRET` `OAUTH2_PROXY_SHARED_CLIENT_SECRET` |
 | `envoy`       | `oauth2-proxy-admin`                 | `OAUTH2_PROXY_CLIENT_SECRET` `OAUTH2_PROXY_COOKIE_SECRET` `emails` — [who gets in](infrastructure/README.md#login-dex-and-oauth2-proxy) |
 | `envoy`       | `oauth2-proxy-shared`                | `OAUTH2_PROXY_CLIENT_SECRET` `OAUTH2_PROXY_COOKIE_SECRET` `OAUTH2_PROXY_ALLOWED_GROUPS` — same section |
@@ -278,15 +277,6 @@ Plain secrets:
 
     kubectl create secret generic <name> -n <namespace> \
       --from-literal=KEY_1='<value>' --from-literal=KEY_2='<value>'
-
-Basic auth:
-
-`-s` matters: Envoy Gateway only accepts `{SHA}` hashes. A bcrypt (`-B`) entry makes the
-`SecurityPolicy` invalid, and Envoy Gateway fails closed — every request to that route gets a 500.
-
-    htpasswd -cbs /tmp/auth.htpasswd <user> '<password>'
-    kubectl create secret generic <secret-name> -n envoy --from-file=.htpasswd=/tmp/auth.htpasswd
-    rm /tmp/auth.htpasswd
 
 Discord — create the webhook under Server Settings → Integrations → Webhooks; the webhook decides
 the channel:
