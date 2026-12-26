@@ -1,4 +1,4 @@
-# Basic-auth guard on /swagger for api.splitbill.dta32.my.id
+# Login guard (oauth2-proxy) on /swagger for api.splitbill.dta32.my.id
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -24,13 +24,21 @@ spec:
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: SecurityPolicy
 metadata:
-  name: split-bill-be-swagger-basicauth
+  name: split-bill-be-swagger-oauth
   namespace: envoy
 spec:
   targetRefs:
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
       name: split-bill-be-swagger
-  basicAuth:
-    users:
-      name: split-bill-be-basic-auth
+  extAuth:
+    failOpen: false
+    timeout: 5s
+    # Envoy does not send cookies to an HTTP auth service unless told to.
+    headersToExtAuth:
+      - cookie
+      - accept
+    http:
+      backendRefs:
+        - name: oauth2-proxy-shared
+          port: 4180
