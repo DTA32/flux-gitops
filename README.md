@@ -192,9 +192,9 @@ database URL pointing at `postgres-postgis-service.prod.svc.cluster.local`:
 
 ## 8. Development environment
 
-`dev.bdgcafe.com` runs bandung-coffeeshop behind basic auth, against its own empty postgres.
+`dev.bdgcafe.com` runs bandung-coffeeshop behind a GitHub or Google login, against its own empty postgres.
 
-1. DNS for `dev.bdgcafe.com`, the `bdgcafe-dev-basic-auth` secret in `envoy`, and the two `dev`
+1. DNS for `dev.bdgcafe.com`, the `auth` Kustomization, and the two `dev`
    secrets.
 2. Enable `data-development`, then create the role and database it expects — commands in
    [data/README.md](data/README.md#development).
@@ -242,7 +242,6 @@ Key names come from what the manifests reference. Namespaces other than `flux-sy
 | `flux-system` | `flux-registry-creds`                | `.dockerconfigjson` — from `images/registry-creds.example.yaml`                                                                                                                                                                                                                                                                                             |
 | `flux-system` | `discord-webhook`                    | `address` (optional)                                                                                                                                                                                                                                                                                                                                        |
 | `envoy`       | `split-bill-be-basic-auth`           | `.htpasswd`                                                                                                                                                                                                                                                                                                                                                 |
-| `envoy`       | `bdgcafe-dev-basic-auth`             | `.htpasswd` (dev only)                                                                                                                                                                                                                                                                                                                                      |
 | `envoy`       | `bdgcafe-mission-control-basic-auth` | `.htpasswd` (mission-control.bdgcafe.com)                                                                                                                                                                                                                                                                                                                   |
 | `envoy`       | `dex`                                | `GITHUB_CLIENT_ID` `GITHUB_CLIENT_SECRET` `GOOGLE_CLIENT_ID` `GOOGLE_CLIENT_SECRET` `OAUTH2_PROXY_ADMIN_CLIENT_SECRET` `OAUTH2_PROXY_SHARED_CLIENT_SECRET` |
 | `envoy`       | `oauth2-proxy-admin`                 | `OAUTH2_PROXY_CLIENT_SECRET` `OAUTH2_PROXY_COOKIE_SECRET` `emails` — [who gets in](infrastructure/README.md#login-dex-and-oauth2-proxy) |

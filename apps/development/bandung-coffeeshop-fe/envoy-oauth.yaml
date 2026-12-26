@@ -1,7 +1,7 @@
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: SecurityPolicy
 metadata:
-  name: bdgcafe-dev-basicauth
+  name: bdgcafe-dev-oauth
   namespace: envoy
 spec:
   targetRefs:
@@ -11,6 +11,14 @@ spec:
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
       name: bandung-coffeeshop-be-dev
-  basicAuth:
-    users:
-      name: bdgcafe-dev-basic-auth
+  extAuth:
+    failOpen: false
+    timeout: 5s
+    # Envoy does not send cookies to an HTTP auth service unless told to.
+    headersToExtAuth:
+      - cookie
+      - accept
+    http:
+      backendRefs:
+        - name: oauth2-proxy-shared
+          port: 4180

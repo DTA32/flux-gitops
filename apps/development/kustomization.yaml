@@ -1,5 +1,5 @@
 # The dev environment, talking to the disposable postgres in data/development:
-# bandung-coffeeshop behind basic auth on dev.bdgcafe.com, one replica each, and
+# bandung-coffeeshop behind a GitHub or Google login on dev.bdgcafe.com, one replica each, and
 # job-agent on dev.job-agent.dimasdanizaini.xyz, one replica each.
 #
 # One kustomize build, for the same reason apps/production is — the ConfigMaps are
