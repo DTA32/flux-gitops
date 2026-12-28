@@ -16,6 +16,7 @@ resources:
   - kawan-ngonser-be
   - kawan-ngonser-fe
   - dta32-site-backend
+  - dta32-site-backend-music
   - ofgs-api
   - postgres-backup-r2
   - sinan-gotth-finance

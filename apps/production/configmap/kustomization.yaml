@@ -47,3 +47,6 @@ configMapGenerator:
   - name: dta32-site-backend-config
     namespace: prod
     envs: [dta32-site-backend.env]
+  - name: dta32-site-backend-music-config
+    namespace: prod
+    envs: [dta32-site-backend-music.env]

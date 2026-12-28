@@ -14,6 +14,7 @@ resources:
   - kawan-ngonser-be.yaml
   - kawan-ngonser-fe.yaml
   - dta32-site-backend.yaml
+  - dta32-site-backend-music.yaml
   - ofgs-api.yaml
 #  - postgres-backup-r2.yaml
 #  - sinan-gotth-finance.yaml

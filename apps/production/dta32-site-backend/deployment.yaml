@@ -6,11 +6,14 @@ metadata:
   labels:
     app: dta32-site-backend
 spec:
-  # Exactly one pod: now-playing lives in memory, and the Last.fm forwarder and iTunes
-  # enricher must not run twice. Recreate never lets an old and a new pod overlap.
+  # Music moved to dta32-site-backend-music, so nothing here needs a single pod any more:
+  # roll out without downtime.
   replicas: 1
   strategy:
-    type: Recreate
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
   selector:
     matchLabels:
       app: dta32-site-backend
@@ -19,6 +22,7 @@ spec:
       labels:
         app: dta32-site-backend
     spec:
+      terminationGracePeriodSeconds: 30
       nodeSelector:
         node_type: high-availability
       containers:
@@ -26,6 +30,11 @@ spec:
           image: ghcr.io/dta32/dta32-site-backend:1797189908-08d4e1a # {"$imagepolicy": "flux-system:dta32-site-backend"}
           imagePullPolicy: IfNotPresent
           args: ["serve"]
+          lifecycle:
+            preStop:
+              # let Envoy drop this endpoint before the app stops accepting connections
+              sleep:
+                seconds: 5
           ports:
             - containerPort: 8080
           readinessProbe:
@@ -64,45 +73,11 @@ spec:
                 configMapKeyRef:
                   name: dta32-site-backend-config
                   key: APP_PORT
-            - name: TZ
-              valueFrom:
-                configMapKeyRef:
-                  name: dta32-site-backend-config
-                  key: TZ
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:
                   name: dta32-site-backend-secret
                   key: DATABASE_URL
-            - name: WRITE_TOKEN
-              valueFrom:
-                secretKeyRef:
-                  name: dta32-site-backend-secret
-                  key: WRITE_TOKEN
-            - name: LIBRARY_SYNC_TOKEN
-              valueFrom:
-                secretKeyRef:
-                  name: dta32-site-backend-secret
-                  key: LIBRARY_SYNC_TOKEN
-                  optional: true
-            - name: LASTFM_API_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: dta32-site-backend-secret
-                  key: LASTFM_API_KEY
-                  optional: true
-            - name: LASTFM_API_SECRET
-              valueFrom:
-                secretKeyRef:
-                  name: dta32-site-backend-secret
-                  key: LASTFM_API_SECRET
-                  optional: true
-            - name: LASTFM_SESSION_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: dta32-site-backend-secret
-                  key: LASTFM_SESSION_KEY
-                  optional: true
             - name: MESSAGE_ORIGINS
               valueFrom:
                 secretKeyRef:

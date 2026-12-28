@@ -1,0 +1,105 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  namespace: prod
+  name: dta32-site-backend-music
+  labels:
+    app: dta32-site-backend-music
+spec:
+  # Exactly one pod, never two at once: now playing is held in memory, and two Last.fm
+  # forwarders would scrobble the same outbox row twice. Recreate stops the old pod first,
+  # so a rollout has a few seconds of music downtime (the clients retry or queue).
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: dta32-site-backend-music
+  template:
+    metadata:
+      labels:
+        app: dta32-site-backend-music
+    spec:
+      nodeSelector:
+        node_type: high-availability
+      containers:
+        - name: dta32-site-backend-music
+          # Set to the first CI tag before merging; Flux image automation keeps it current after that.
+          image: ghcr.io/dta32/dta32-site-backend-music:0000000000-0000000 # {"$imagepolicy": "flux-system:dta32-site-backend-music"}
+          imagePullPolicy: IfNotPresent
+          args: ["serve"]
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 3
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          livenessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 30
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests:
+              memory: "32Mi"
+              cpu: "20m"
+            limits:
+              memory: "256Mi"
+              cpu: "500m"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: APP_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: dta32-site-backend-music-config
+                  key: APP_PORT
+            - name: TZ
+              valueFrom:
+                configMapKeyRef:
+                  name: dta32-site-backend-music-config
+                  key: TZ
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: dta32-site-backend-music-secret
+                  key: DATABASE_URL
+            - name: WRITE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: dta32-site-backend-music-secret
+                  key: WRITE_TOKEN
+            - name: LIBRARY_SYNC_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: dta32-site-backend-music-secret
+                  key: LIBRARY_SYNC_TOKEN
+                  optional: true
+            - name: LASTFM_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: dta32-site-backend-music-secret
+                  key: LASTFM_API_KEY
+                  optional: true
+            - name: LASTFM_API_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: dta32-site-backend-music-secret
+                  key: LASTFM_API_SECRET
+                  optional: true
+            - name: LASTFM_SESSION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: dta32-site-backend-music-secret
+                  key: LASTFM_SESSION_KEY
+                  optional: true
