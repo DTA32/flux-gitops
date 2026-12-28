@@ -6,8 +6,6 @@ metadata:
   labels:
     app: dta32-site-backend
 spec:
-  # Music moved to dta32-site-backend-music, so nothing here needs a single pod any more:
-  # roll out without downtime.
   replicas: 1
   strategy:
     type: RollingUpdate
@@ -32,7 +30,6 @@ spec:
           args: ["serve"]
           lifecycle:
             preStop:
-              # let Envoy drop this endpoint before the app stops accepting connections
               sleep:
                 seconds: 5
           ports:
@@ -45,8 +42,6 @@ spec:
             periodSeconds: 10
             timeoutSeconds: 2
             failureThreshold: 3
-          # Liveness only checks the process: /healthz also pings Postgres, and a DB blip
-          # should take the pod out of the Service (readiness), not restart it.
           livenessProbe:
             tcpSocket:
               port: 8080

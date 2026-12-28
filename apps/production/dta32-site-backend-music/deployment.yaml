@@ -24,8 +24,7 @@ spec:
         node_type: high-availability
       containers:
         - name: dta32-site-backend-music
-          # Set to the first CI tag before merging; Flux image automation keeps it current after that.
-          image: ghcr.io/dta32/dta32-site-backend-music:0000000000-0000000 # {"$imagepolicy": "flux-system:dta32-site-backend-music"}
+          image: ghcr.io/dta32/dta32-site-backend-music:1798480405-20398ea # {"$imagepolicy": "flux-system:dta32-site-backend-music"}
           imagePullPolicy: IfNotPresent
           args: ["serve"]
           ports:
