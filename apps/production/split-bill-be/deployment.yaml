@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
         - name: split-bill-be
-          image: ghcr.io/pt-sinan-akbar/split-bills-be:9586653 # {"$imagepolicy": "flux-system:split-bill-be"}
+          image: ghcr.io/pt-sinan-akbar/split-bills-be:1798541321-08ce7e0 # {"$imagepolicy": "flux-system:split-bill-be"}
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080
