@@ -1,0 +1,91 @@
+# Copies posts, tweets, books, movies and vinyls from other platforms into dta32_site once a day.
+# On the homeserver on purpose: its residential IP is less likely to be blocked.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  namespace: prod
+  name: dta32-site-backend-sync
+  labels:
+    app: dta32-site-backend-sync
+spec:
+  schedule: "0 4 * * *"
+  timeZone: "Asia/Jakarta"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 7200
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      # No retry: one failing platform fails the job, and tomorrow's run tries again.
+      backoffLimit: 0
+      activeDeadlineSeconds: 1800
+      template:
+        metadata:
+          labels:
+            app: dta32-site-backend-sync
+        spec:
+          nodeSelector:
+            node_type: spot
+          restartPolicy: Never
+          containers:
+            - name: sync
+              image: ghcr.io/dta32/dta32-site-backend:1798708595-a65f120 # {"$imagepolicy": "flux-system:dta32-site-backend"}
+              imagePullPolicy: IfNotPresent
+              args: ["sync", "all"]
+              resources:
+                requests:
+                  memory: "32Mi"
+                  cpu: "20m"
+                limits:
+                  memory: "256Mi"
+                  cpu: "500m"
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                runAsNonRoot: true
+                capabilities:
+                  drop: ["ALL"]
+              env:
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: dta32-site-backend-secret
+                      key: DATABASE_URL
+                # Separate from the API's secret, so the API pod never sees these. All optional:
+                # without R2 rows have no images, without a login that platform is skipped.
+                - name: R2_ACCOUNT_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: dta32-site-backend-sync-secret
+                      key: R2_ACCOUNT_ID
+                      optional: true
+                - name: R2_ACCESS_KEY_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: dta32-site-backend-sync-secret
+                      key: R2_ACCESS_KEY_ID
+                      optional: true
+                - name: R2_SECRET_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: dta32-site-backend-sync-secret
+                      key: R2_SECRET_ACCESS_KEY
+                      optional: true
+                - name: DISCOGS_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: dta32-site-backend-sync-secret
+                      key: DISCOGS_TOKEN
+                      optional: true
+                - name: TWITTER_AUTH_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: dta32-site-backend-sync-secret
+                      key: TWITTER_AUTH_TOKEN
+                      optional: true
+                - name: TWITTER_CT0
+                  valueFrom:
+                    secretKeyRef:
+                      name: dta32-site-backend-sync-secret
+                      key: TWITTER_CT0
+                      optional: true
