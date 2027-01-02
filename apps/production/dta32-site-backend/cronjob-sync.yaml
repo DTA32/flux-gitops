@@ -29,7 +29,7 @@ spec:
           restartPolicy: Never
           containers:
             - name: sync
-              image: ghcr.io/dta32/dta32-site-backend:1798881716-40101d4 # {"$imagepolicy": "flux-system:dta32-site-backend"}
+              image: ghcr.io/dta32/dta32-site-backend:1798887332-7e03d87 # {"$imagepolicy": "flux-system:dta32-site-backend"}
               imagePullPolicy: IfNotPresent
               args: ["sync", "all"]
               resources:
