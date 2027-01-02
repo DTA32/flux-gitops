@@ -25,7 +25,7 @@ spec:
         node_type: high-availability
       containers:
         - name: dta32-site-backend
-          image: ghcr.io/dta32/dta32-site-backend:1798708595-a65f120 # {"$imagepolicy": "flux-system:dta32-site-backend"}
+          image: ghcr.io/dta32/dta32-site-backend:1798881716-40101d4 # {"$imagepolicy": "flux-system:dta32-site-backend"}
           imagePullPolicy: IfNotPresent
           args: ["serve"]
           lifecycle:
